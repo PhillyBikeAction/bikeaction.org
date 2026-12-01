@@ -33,7 +33,6 @@ class Reimbursement(models.Model):
     first_name = models.CharField(max_length=64, null=False, blank=False)
     last_name = models.CharField(max_length=64, null=False, blank=False)
     email = models.EmailField(max_length=100, null=False, blank=False)
-    discord_handle = models.CharField(max_length=64, null=True, blank=True)
 
     vendor_name = models.CharField(max_length=256, null=False, blank=False)
     amount = models.DecimalField(max_digits=10, decimal_places=2, null=False, blank=False)

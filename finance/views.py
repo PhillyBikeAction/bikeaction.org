@@ -16,12 +16,10 @@ class ReimbursementCreateView(LoginRequiredMixin, CreateView):
 
     def get_initial(self):
         user = self.request.user
-        discord = user.profile.discord
         return {
             "first_name": user.first_name,
             "last_name": user.last_name,
             "email": user.email,
-            "discord_handle": discord.extra_data.get("username") if discord else "",
         }
 
     def get_context_data(self, **kwargs):
