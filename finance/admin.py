@@ -5,7 +5,7 @@ from django.utils import timezone
 from finance.models import Reimbursement, ReimbursementSupportingMaterial
 
 
-@admin.action(description="Mark selected reimbursements as completed")
+@admin.action(description="Mark selected reimbursements as payment completed")
 def mark_completed(modeladmin, request, queryset):
     queryset.update(completed=True)
 
