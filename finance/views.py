@@ -14,20 +14,16 @@ class ReimbursementCreateView(LoginRequiredMixin, CreateView):
     form_class = ReimbursementForm
     template_name = "reimbursement.html"
 
-    def get_initial(self):
-        user = self.request.user
-        return {
-            "first_name": user.first_name,
-            "last_name": user.last_name,
-            "email": user.email,
-        }
-
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["max_expense_support_files"] = MAX_EXPENSE_SUPPORT_FILES
         return context
 
     def form_valid(self, form):
+        user = self.request.user
+        form.instance.first_name = user.first_name
+        form.instance.last_name = user.last_name
+        form.instance.email = user.email
         with transaction.atomic():
             reimbursement = form.save()
             ReimbursementSupportingMaterial.objects.bulk_create(
