@@ -36,7 +36,7 @@ class ReimbursementAdmin(admin.ModelAdmin):
         "completed",
     ]
     list_filter = ["decision", "completed", "reimbursement_method", "expense_date"]
-    search_fields = ["first_name", "last_name", "email", "discord_handle", "vendor_name"]
+    search_fields = ["first_name", "last_name", "email", "vendor_name"]
     ordering = ["-created_at"]
     readonly_fields = [
         "created_at",
@@ -44,7 +44,6 @@ class ReimbursementAdmin(admin.ModelAdmin):
         "first_name",
         "last_name",
         "email",
-        "discord_handle",
         "vendor_name",
         "amount",
         "expense_date",
@@ -60,7 +59,6 @@ class ReimbursementAdmin(admin.ModelAdmin):
         "first_name",
         "last_name",
         "email",
-        "discord_handle",
         "vendor_name",
         "amount",
         "expense_date",

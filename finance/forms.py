@@ -17,7 +17,6 @@ class ReimbursementForm(forms.ModelForm):
             "first_name",
             "last_name",
             "email",
-            "discord_handle",
             "reimbursement_method",
             "payment_contact",
             "vendor_name",
@@ -29,10 +28,6 @@ class ReimbursementForm(forms.ModelForm):
     first_name = forms.CharField(required=True)
     last_name = forms.CharField(required=True)
     email = forms.EmailField(required=True, max_length=100)
-    discord_handle = forms.CharField(
-        required=False,
-        help_text="Only required if you are in the PBA Discord.",
-    )
     reimbursement_method = forms.ChoiceField(
         choices=[("zelle", "Zelle"), ("paypal", "PayPal")],
         help_text=(
