@@ -1,8 +1,12 @@
+import shutil
+import tempfile
 from decimal import Decimal
-from django.core.exceptions import ValidationError
 
+from django.contrib.auth.models import User
+from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, TestCase, override_settings
+from django.urls import reverse
 
 from finance.forms import MAX_EXPENSE_SUPPORT_FILES, ReimbursementForm
 from finance.models import (
@@ -17,7 +21,6 @@ class ReimbursementFormTests(SimpleTestCase):
         first_name="Taylor",
         last_name="Requester",
         email="taylor@example.com",
-        discord_handle="",
         reimbursement_method="zelle",
         payment_contact="taylor@example.com",
         vendor_name="Bike Shop",
@@ -82,7 +85,6 @@ class ReimbursementFormTests(SimpleTestCase):
             "first_name": "Taylor",
             "last_name": "Requester",
             "email": "taylor@example.com",
-            "discord_handle": "",
             "reimbursement_method": "zelle",
             "payment_contact": "taylor@example.com",
             "vendor_name": "Bike Shop",
@@ -106,7 +108,6 @@ class ReimbursementFormTests(SimpleTestCase):
                 "first_name": "Taylor",
                 "last_name": "Requester",
                 "email": "taylor@example.com",
-                "discord_handle": "",
                 "reimbursement_method": "zelle",
                 "payment_contact": "taylor@example.com",
                 "vendor_name": "Bike Shop",
@@ -124,7 +125,6 @@ class ReimbursementFormTests(SimpleTestCase):
                 "first_name": "Taylor",
                 "last_name": "Requester",
                 "email": "taylor@example.com",
-                "discord_handle": "",
                 "reimbursement_method": "zelle",
                 "payment_contact": "taylor@example.com",
                 "vendor_name": "B" * 300,
@@ -145,7 +145,6 @@ class ReimbursementFormTests(SimpleTestCase):
             "first_name": "Taylor",
             "last_name": "Requester",
             "email": "taylor@example.com",
-            "discord_handle": "",
             "reimbursement_method": "ali pay",
             "payment_contact": "taylor@example.com",
             "vendor_name": "Bike Shop",
@@ -158,5 +157,55 @@ class ReimbursementFormTests(SimpleTestCase):
         self.assertFalse(form.is_valid())
         self.assertIn("reimbursement_method", form.errors)
 
+    def test_requester_fields_are_not_on_form(self):
+        for field_name in ("first_name", "last_name", "email"):
+            self.assertNotIn(field_name, ReimbursementForm.base_fields)
 
-# TODO: Should I have a test here checking if user is logged in?
+
+class ReimbursementCreateViewTests(TestCase):
+    def setUp(self):
+        self.media_root = tempfile.mkdtemp()
+        self.settings_override = override_settings(MEDIA_ROOT=self.media_root)
+        self.settings_override.enable()
+        self.user = User.objects.create_user(
+            username="requester@example.com",
+            email="requester@example.com",
+            password="password",
+            first_name="Account",
+            last_name="Holder",
+        )
+        self.client.force_login(self.user)
+
+    def tearDown(self):
+        self.settings_override.disable()
+        shutil.rmtree(self.media_root)
+
+    def reimbursement_data(self, **overrides):
+        data = {
+            "reimbursement_method": "zelle",
+            "payment_contact": "requester@example.com",
+            "vendor_name": "Bike Shop",
+            "amount": "42.50",
+            "expense_date": "2026-10-01",
+            "explanation": "Food",
+            "expense_support": [SimpleUploadedFile("receipt.pdf", b"receipt")],
+        }
+        data.update(overrides)
+        return data
+
+    def test_requester_comes_from_logged_in_user(self):
+        response = self.client.post(
+            reverse("reimbusement_submission"),
+            self.reimbursement_data(
+                first_name="Someone",
+                last_name="Else",
+                email="someone.else@example.com",
+            ),
+        )
+
+        self.assertEqual(response.status_code, 302)
+        reimbursement = Reimbursement.objects.get()
+        self.assertEqual(reimbursement.first_name, "Account")
+        self.assertEqual(reimbursement.last_name, "Holder")
+        self.assertEqual(reimbursement.email, "requester@example.com")
+        self.assertEqual(reimbursement.supporting_materials.count(), 1)

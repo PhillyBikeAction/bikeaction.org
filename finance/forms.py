@@ -14,9 +14,6 @@ class ReimbursementForm(forms.ModelForm):
     class Meta:
         model = Reimbursement
         fields = [
-            "first_name",
-            "last_name",
-            "email",
             "reimbursement_method",
             "payment_contact",
             "vendor_name",
@@ -25,9 +22,6 @@ class ReimbursementForm(forms.ModelForm):
             "explanation",
         ]
 
-    first_name = forms.CharField(required=True)
-    last_name = forms.CharField(required=True)
-    email = forms.EmailField(required=True, max_length=100)
     reimbursement_method = forms.ChoiceField(
         choices=[("zelle", "Zelle"), ("paypal", "PayPal")],
         help_text=(

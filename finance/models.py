@@ -30,8 +30,8 @@ class Reimbursement(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
-    first_name = models.CharField(max_length=64, null=False, blank=False)
-    last_name = models.CharField(max_length=64, null=False, blank=False)
+    first_name = models.CharField(null=False, blank=False)
+    last_name = models.CharField(null=False, blank=False)
     email = models.EmailField(max_length=100, null=False, blank=False)
 
     vendor_name = models.CharField(max_length=256, null=False, blank=False)
