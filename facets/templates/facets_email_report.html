@@ -1,8 +1,30 @@
 {% extends 'base.html' %}
 
 {% block content %}
+
 <h1>Email Report by Geography</h1>
 <p>{{ date_range }}</p>
+
+<div class="rcoreport_top_layout">
+  <form method="GET" class="rcoreport_form_layout">
+    <label class="rcoreport_date_field">
+      <span>Start Date</span>
+      <input type="date" value="{{start_date}}" name="start_date" />
+    </label>
+    <label class="rcoreport_date_field">
+      <span>End Date</span>
+      <input type="date" value="{{end_date}}" name="end_date" />
+    </label>
+    <button type="submit" class="rcoreport_go_button">Go</button>
+  </form>
+
+  <div class="rcoreport_link_layout">
+    {% for date_option in date_options %}
+    <a href="?start_date={{ date_option.start_date }}">Last {{date_option.daysback}} days</a>
+    {% endfor %}
+    <a href="?start_date=2000-01-01">All time</a>
+  </div>
+</div>
 
 <h2>Districts by Average Emails Received</h2>
 

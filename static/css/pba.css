@@ -2035,3 +2035,37 @@ body {
     gap: 1rem;
   }
 }
+
+.rcoreport_top_layout {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rcoreport_form_layout {
+  display: inline-flex;
+  padding: 0;
+  align-items: flex-end;
+  flex-direction: row;
+  @media (max-width: 768px) {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+}
+
+.rcoreport_date_field {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 0;
+}
+
+.rcoreport_go_button {
+  font-size: 1rem;
+  padding: 5px 10px;
+}
+
+.rcoreport_link_layout {
+  display: flex;
+  gap: 8px;
+}
