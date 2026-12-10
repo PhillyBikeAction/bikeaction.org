@@ -4,11 +4,6 @@ from django.contrib import admin
 from finance.models import Reimbursement, ReimbursementSupportingMaterial
 
 
-@admin.action(description="Mark selected reimbursements as payment completed")
-def mark_completed(modeladmin, request, queryset):
-    queryset.update(completed=True)
-
-
 class ReimbursementSupportingMaterialInline(admin.TabularInline):
     model = ReimbursementSupportingMaterial
     extra = 0
@@ -24,16 +19,15 @@ class ReimbursementSupportingMaterialInline(admin.TabularInline):
 
 class ReimbursementAdmin(admin.ModelAdmin):
     inlines = (ReimbursementSupportingMaterialInline,)
-    actions = [csvexport, mark_completed]
+    actions = [csvexport]
     list_display = [
         "get_name",
         "vendor_name",
         "amount",
         "expense_date",
         "reimbursement_method",
-        "completed",
     ]
-    list_filter = ["completed", "reimbursement_method", "expense_date"]
+    list_filter = ["reimbursement_method", "expense_date"]
     list_select_related = ["profile__user"]
     search_fields = [
         "profile__user__first_name",
@@ -65,7 +59,6 @@ class ReimbursementAdmin(admin.ModelAdmin):
         "explanation",
         "get_reimbursement_method_display",
         "payment_contact",
-        "completed",
     ]
 
     def get_name(self, obj):

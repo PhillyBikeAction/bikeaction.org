@@ -41,8 +41,6 @@ class Reimbursement(models.Model):
     )
     payment_contact = models.CharField(max_length=256, null=False, blank=False)
 
-    completed = models.BooleanField(default=False, verbose_name="Payment Completed")
-
     def __str__(self):
         return (
             f"{self.id} - "
