@@ -36,14 +36,18 @@ class ReimbursementAdmin(admin.ModelAdmin):
         "completed",
     ]
     list_filter = ["decision", "completed", "reimbursement_method", "expense_date"]
-    search_fields = ["first_name", "last_name", "email", "vendor_name"]
+    list_select_related = ["profile__user"]
+    search_fields = [
+        "profile__user__first_name",
+        "profile__user__last_name",
+        "profile__user__email",
+        "vendor_name",
+    ]
     ordering = ["-created_at"]
     readonly_fields = [
         "created_at",
         "updated_at",
-        "first_name",
-        "last_name",
-        "email",
+        "profile",
         "vendor_name",
         "amount",
         "expense_date",
@@ -56,9 +60,9 @@ class ReimbursementAdmin(admin.ModelAdmin):
 
     csvexport_selected_fields = [
         "created_at",
-        "first_name",
-        "last_name",
-        "email",
+        "profile.user.first_name",
+        "profile.user.last_name",
+        "profile.user.email",
         "vendor_name",
         "amount",
         "expense_date",
@@ -82,7 +86,7 @@ class ReimbursementAdmin(admin.ModelAdmin):
         super().save_model(request, obj, form, change)
 
     def get_name(self, obj):
-        return f"{obj.first_name} {obj.last_name}"
+        return f"{obj.profile.user.first_name} {obj.profile.user.last_name}"
 
 
 admin.site.register(Reimbursement, ReimbursementAdmin)

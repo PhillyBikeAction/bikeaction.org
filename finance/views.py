@@ -21,9 +21,7 @@ class ReimbursementCreateView(LoginRequiredMixin, CreateView):
 
     def form_valid(self, form):
         user = self.request.user
-        form.instance.first_name = user.first_name
-        form.instance.last_name = user.last_name
-        form.instance.email = user.email
+        form.instance.profile = user.profile
         with transaction.atomic():
             reimbursement = form.save()
             ReimbursementSupportingMaterial.objects.bulk_create(
