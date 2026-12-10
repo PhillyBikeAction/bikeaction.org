@@ -14,13 +14,11 @@ from finance.models import (
     ReimbursementSupportingMaterial,
     reimbursement_expense_support_upload_to,
 )
+from profiles.models import Profile
 
 
 class ReimbursementFormTests(SimpleTestCase):
     test_reimbursement = Reimbursement(
-        first_name="Taylor",
-        last_name="Requester",
-        email="taylor@example.com",
         reimbursement_method="zelle",
         payment_contact="taylor@example.com",
         vendor_name="Bike Shop",
@@ -174,6 +172,11 @@ class ReimbursementCreateViewTests(TestCase):
             first_name="Account",
             last_name="Holder",
         )
+        self.profile = Profile.objects.create(
+            user=self.user,
+            street_address="123 Market St",
+            zip_code="19107",
+        )
         self.client.force_login(self.user)
 
     def tearDown(self):
@@ -205,7 +208,5 @@ class ReimbursementCreateViewTests(TestCase):
 
         self.assertEqual(response.status_code, 302)
         reimbursement = Reimbursement.objects.get()
-        self.assertEqual(reimbursement.first_name, "Account")
-        self.assertEqual(reimbursement.last_name, "Holder")
-        self.assertEqual(reimbursement.email, "requester@example.com")
+        self.assertEqual(reimbursement.profile, self.profile)
         self.assertEqual(reimbursement.supporting_materials.count(), 1)
