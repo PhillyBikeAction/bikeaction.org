@@ -21,11 +21,6 @@ class Reimbursement(models.Model):
         ZELLE = "zelle", "Zelle"
         PAYPAL = "paypal", "PayPal"
 
-    class Decision(models.TextChoices):
-        PENDING = "pending", "Pending"
-        APPROVED = "approved", "Approved"
-        DENIED = "denied", "Denied"
-
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -46,9 +41,6 @@ class Reimbursement(models.Model):
     )
     payment_contact = models.CharField(max_length=256, null=False, blank=False)
 
-    decision = models.CharField(max_length=16, choices=Decision.choices, default=Decision.PENDING)
-    decided_at = models.DateTimeField(null=True, blank=True)
-    decided_by = models.CharField(max_length=64, null=True, blank=True)
     completed = models.BooleanField(default=False, verbose_name="Payment Completed")
 
     def __str__(self):

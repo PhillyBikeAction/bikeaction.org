@@ -133,11 +133,6 @@ class ReimbursementFormTests(SimpleTestCase):
         self.assertFalse(form.is_valid())
         self.assertIn("vendor_name", form.errors)
 
-    def test_reimbursement_decision_choices(self):
-        self.assertEqual(Reimbursement.Decision.APPROVED, "approved")
-        self.assertEqual(Reimbursement.Decision.PENDING, "pending")
-        self.assertEqual(Reimbursement.Decision.DENIED, "denied")
-
     def test_rejects_unknown_reimbursement_method(self):
         data = {
             "first_name": "Taylor",

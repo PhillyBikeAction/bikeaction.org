@@ -1,6 +1,5 @@
 from csvexport.actions import csvexport
 from django.contrib import admin
-from django.utils import timezone
 
 from finance.models import Reimbursement, ReimbursementSupportingMaterial
 
@@ -32,10 +31,9 @@ class ReimbursementAdmin(admin.ModelAdmin):
         "amount",
         "expense_date",
         "reimbursement_method",
-        "decision",
         "completed",
     ]
-    list_filter = ["decision", "completed", "reimbursement_method", "expense_date"]
+    list_filter = ["completed", "reimbursement_method", "expense_date"]
     list_select_related = ["profile__user"]
     search_fields = [
         "profile__user__first_name",
@@ -54,8 +52,6 @@ class ReimbursementAdmin(admin.ModelAdmin):
         "explanation",
         "reimbursement_method",
         "payment_contact",
-        "decided_at",
-        "decided_by",
     ]
 
     csvexport_selected_fields = [
@@ -69,21 +65,8 @@ class ReimbursementAdmin(admin.ModelAdmin):
         "explanation",
         "get_reimbursement_method_display",
         "payment_contact",
-        "get_decision_display",
-        "decided_at",
-        "decided_by",
         "completed",
     ]
-
-    def save_model(self, request, obj, form, change):
-        if "decision" in form.changed_data:
-            if obj.decision == Reimbursement.Decision.PENDING:
-                obj.decided_at = None
-                obj.decided_by = None
-            else:
-                obj.decided_at = timezone.now()
-                obj.decided_by = str(request.user)
-        super().save_model(request, obj, form, change)
 
     def get_name(self, obj):
         return f"{obj.profile.user.first_name} {obj.profile.user.last_name}"
