@@ -62,7 +62,7 @@
     "@angular/cli": "22.2.3",
     "@angular/compiler-cli": "^21.2.25",
     "@angular/language-service": "^21.2.25",
-    "@capacitor/cli": "7.6.8",
+    "@capacitor/cli": "9.2.0",
     "@ionic/angular-toolkit": "^13.0.0",
     "@types/jasmine": "~5.1.0",
     "@typescript-eslint/eslint-plugin": "^8.33.1",
