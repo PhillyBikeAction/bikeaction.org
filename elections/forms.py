@@ -19,6 +19,8 @@ class NominationForm(forms.ModelForm):
     self_attestation = forms.ChoiceField(
         choices=SelfAttestation.choices,
         label="In the context of charitable solicitations or financial assets, have you ever been subject to legal action, had your charitable solicitation registration or license denied, suspended, or revoked, been enjoined from soliciting contributions, or entered into a legally enforceable agreement with any governmental authority?",
+        # Mark this field as non-required so that submitting a nomination for someone else doesn't block the form.
+        required=False,
     )
 
     class Meta:
