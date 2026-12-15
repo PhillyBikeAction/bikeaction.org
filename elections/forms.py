@@ -18,7 +18,7 @@ class NominationForm(forms.ModelForm):
 
     self_attestation = forms.ChoiceField(
         choices=SelfAttestation.choices,
-        label="In the context of charitable solicitations or financial assets, have you ever been subject to legal action, had your charitable solicitation registration or license denied, suspended, or revoked, been enjoined from soliciting contributions, or entered into a legally enforceable agreement with any governmental authority?"
+        label="In the context of charitable solicitations or financial assets, have you ever been subject to legal action, had your charitable solicitation registration or license denied, suspended, or revoked, been enjoined from soliciting contributions, or entered into a legally enforceable agreement with any governmental authority?",
     )
 
     class Meta:
@@ -55,7 +55,9 @@ class NominationForm(forms.ModelForm):
         cleaned_data = super().clean()
         if cleaned_data.get("nominee") == self.nominator:
             if not cleaned_data.get("nomination_statement"):
-                self.add_error("nomination_statement", "Please provide your own nomination statement.")
+                self.add_error(
+                    "nomination_statement", "Please provide your own nomination statement."
+                )
             if not cleaned_data.get("self_attestation"):
                 self.add_error("self_attestation", "Please answer the self-attestation.")
         return cleaned_data

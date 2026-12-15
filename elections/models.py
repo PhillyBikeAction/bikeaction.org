@@ -266,11 +266,13 @@ class Nominee(models.Model):
 
         transaction.on_commit(lambda: send_nomination_notification.delay(str(nomination.id)))
 
+
 # self-attestation (issue #399)
 class SelfAttestation(models.TextChoices):
     INITIAL = "", "---"
     YES = "yes", "Yes"
     NO = "no", "No"
+
 
 class Nomination(models.Model):
     """

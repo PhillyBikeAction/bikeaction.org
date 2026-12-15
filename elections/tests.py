@@ -1501,7 +1501,6 @@ class NominationTrackerAndAcceptanceTests(TestCase):
         self.assertEqual(nomination.acceptance_status, Nomination.AcceptanceStatus.ACCEPTED)
         self.assertEqual(own.nomination_statement, "Existing statement")
 
-# TODO: Test for requiring self-attestation
     @patch("profiles.models.Profile.eligible_as_of", return_value={"eligible": True})
     def test_existing_self_nomination_form_requires_statement(self, _eligible, _email):
         nomination = self.nominate()
@@ -1530,6 +1529,38 @@ class NominationTrackerAndAcceptanceTests(TestCase):
         self.assertEqual(response.status_code, 302)
         own = self.nominee.nominations.get(nominator=self.user)
         self.assertEqual(own.nomination_statement, "My statement")
+        self.assertFalse(own.draft)
+        self.assertFalse(Nominee.objects.filter(user=self.nominator).exists())
+
+    # TODO: Test for requiring self-attestation
+    @patch("profiles.models.Profile.eligible_as_of", return_value={"eligible": True})
+    def test_existing_self_nomination_form_requires_attestment(self, _eligible, _email):
+        nomination = self.nominate()
+        response = self.respond(nomination, action="accept")
+        form_url = response.url
+
+        response = self.client.post(
+            form_url,
+            {
+                "nominee": self.user.pk,
+                "nomination_statement": "This is a valid statement",
+                "self_attestation": "",
+                "submit-nomination": "Submit",
+            },
+        )
+        self.assertContains(response, "Please answer the self-attestation.")
+        response = self.client.post(
+            form_url,
+            {
+                "nominee": self.user.pk,
+                "nomination_statement": "My statement",
+                "self_attestation": "yes",
+                "submit-nomination": "Submit",
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        own = self.nominee.nominations.get(nominator=self.user)
+        self.assertEqual(own.self_attestation, "yes")
         self.assertFalse(own.draft)
         self.assertFalse(Nominee.objects.filter(user=self.nominator).exists())
 

@@ -4,15 +4,16 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('elections', '0010_alter_nominee_board_responsibilities_acknowledged'),
+        ("elections", "0010_alter_nominee_board_responsibilities_acknowledged"),
     ]
 
     operations = [
         migrations.AddField(
-            model_name='nomination',
-            name='self_attestation',
-            field=models.CharField(choices=[('', '---'), ('yes', 'Yes'), ('no', 'No')], default='', max_length=3),
+            model_name="nomination",
+            name="self_attestation",
+            field=models.CharField(
+                choices=[("", "---"), ("yes", "Yes"), ("no", "No")], default="", max_length=3
+            ),
         ),
     ]

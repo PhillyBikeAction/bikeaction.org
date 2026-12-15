@@ -129,7 +129,7 @@ def nomination_form(request, election_slug, pk=None):
                     nominator=request.user,
                     draft=True,
                     nomination_statement=request.POST.get("nomination_statement", ""),
-                    self_attestation = request.POST.get("self_attestation", "")
+                    self_attestation=request.POST.get("self_attestation", ""),
                 )
                 nomination.save()
             messages.success(request, "Nomination draft saved.")
@@ -161,7 +161,7 @@ def nomination_form(request, election_slug, pk=None):
                             nominator=request.user,
                             draft=True,
                             nomination_statement=form.cleaned_data["nomination_statement"],
-                            self_attestation=form.cleaned_data["self_attestation"]
+                            self_attestation=form.cleaned_data["self_attestation"],
                         )
                         nomination.save()
 
