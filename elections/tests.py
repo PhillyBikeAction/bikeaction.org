@@ -66,6 +66,7 @@ class NominationModelTests(TestCase):
             nominee=nominee,
             nominator=self.user_a,  # Same user = self-nomination
             nomination_statement="I want to serve on the board",
+            self_attestation="yes",
             draft=False,
         )
 
@@ -89,6 +90,7 @@ class NominationModelTests(TestCase):
             nominee=nominee,
             nominator=self.user_a,
             nomination_statement="Bob would be great",
+            self_attestation="yes",
             draft=False,
         )
 
@@ -107,6 +109,7 @@ class NominationModelTests(TestCase):
             nominee=nominee,
             nominator=self.user_a,
             nomination_statement="Draft statement",
+            self_attestation="yes",
             draft=True,
         )
 
@@ -129,6 +132,7 @@ class NominationModelTests(TestCase):
             nominee=nominee,
             nominator=self.user_a,
             nomination_statement="First nomination",
+            self_attestation="yes",
             draft=False,
         )
 
@@ -140,6 +144,7 @@ class NominationModelTests(TestCase):
                 nominee=nominee,
                 nominator=self.user_a,
                 nomination_statement="Second nomination",
+                self_attestation="yes",
                 draft=False,
             )
 
@@ -200,6 +205,7 @@ class NominationModelTests(TestCase):
             nominee=nominee,
             nominator=user_c,
             nomination_statement="Pending",
+            self_attestation="yes",
             draft=False,
             acceptance_status=Nomination.AcceptanceStatus.PENDING,
         )
@@ -209,6 +215,7 @@ class NominationModelTests(TestCase):
             nominee=nominee,
             nominator=user_d,
             nomination_statement="Accepted",
+            self_attestation="yes",
             draft=False,
             acceptance_status=Nomination.AcceptanceStatus.ACCEPTED,
         )
@@ -227,6 +234,7 @@ class NominationModelTests(TestCase):
             nominee=nominee,
             nominator=self.user_a,
             nomination_statement="Draft self-nomination",
+            self_attestation="yes",
             draft=True,
         )
 
@@ -394,6 +402,7 @@ class NominationViewTests(TestCase):
             nominee=nominee,
             nominator=self.user_a,
             nomination_statement="Test",
+            self_attestation="yes",
             draft=False,
         )
 
@@ -437,6 +446,7 @@ class NominationViewTests(TestCase):
             nominee=nominee,
             nominator=self.user_a,
             nomination_statement="Test",
+            self_attestation="yes",
             draft=False,
         )
 
@@ -473,6 +483,7 @@ class NominationViewTests(TestCase):
             nominee=nominee,
             nominator=self.user_a,
             nomination_statement="Self-nomination",
+            self_attestation="yes",
             draft=False,
         )
 
@@ -508,6 +519,7 @@ class NominationViewTests(TestCase):
             nominee=nominee,
             nominator=self.user_a,
             nomination_statement="Self-nomination",
+            self_attestation="yes",
             draft=False,
             acceptance_status=Nomination.AcceptanceStatus.DECLINED,  # Already withdrawn
         )
@@ -564,6 +576,7 @@ class NominationFormTests(TestCase):
             nominee=nominee,
             nominator=self.user_a,
             nomination_statement="First",
+            self_attestation="yes",
             draft=False,
         )
 
@@ -572,6 +585,7 @@ class NominationFormTests(TestCase):
             data={
                 "nominee": self.user_b.id,
                 "nomination_statement": "Second attempt",
+                "self_attestation": "yes",
             },
             election=self.election,
             nominator=self.user_a,
@@ -592,6 +606,7 @@ class NominationFormTests(TestCase):
             nominee=nominee,
             nominator=self.user_a,
             nomination_statement="Original",
+            self_attestation="yes",
             draft=False,
         )
 
@@ -600,6 +615,7 @@ class NominationFormTests(TestCase):
             data={
                 "nominee": self.user_b.id,
                 "nomination_statement": "Updated statement",
+                "self_attestation": "no",
             },
             instance=nomination,
             election=self.election,
@@ -753,6 +769,7 @@ class PIIProtectionTests(TestCase):
             {
                 "nominee": self.user_with_long_name.id,
                 "nomination_statement": "Great candidate",
+                "self_attestation": "yes",
                 "submit-nomination": "Submit",
             },
             follow=True,
@@ -796,6 +813,7 @@ class PIIProtectionTests(TestCase):
             nominee=nominee,
             nominator=self.user_with_long_name,
             nomination_statement="Self-nomination",
+            self_attestation="yes",
             draft=False,
         )
 
@@ -821,6 +839,7 @@ class PIIProtectionTests(TestCase):
             nominee=nominee,
             nominator=self.user_with_long_name,
             nomination_statement="Test",
+            self_attestation="yes",
             draft=False,
         )
 
@@ -863,6 +882,7 @@ class PIIProtectionTests(TestCase):
                 nominee=nominee,
                 nominator=nominator,
                 nomination_statement="Great candidate",
+                self_attestation="yes",
                 draft=False,
             )
 
@@ -1455,6 +1475,7 @@ class NominationTrackerAndAcceptanceTests(TestCase):
             {
                 "nominee": self.user.pk,
                 "nomination_statement": "My public statement",
+                "self_attestation": "yes",
                 "submit-nomination": "Submit",
             },
         )
@@ -1480,6 +1501,7 @@ class NominationTrackerAndAcceptanceTests(TestCase):
         self.assertEqual(nomination.acceptance_status, Nomination.AcceptanceStatus.ACCEPTED)
         self.assertEqual(own.nomination_statement, "Existing statement")
 
+# TODO: Test for requiring self-attestation
     @patch("profiles.models.Profile.eligible_as_of", return_value={"eligible": True})
     def test_existing_self_nomination_form_requires_statement(self, _eligible, _email):
         nomination = self.nominate()
@@ -1491,6 +1513,7 @@ class NominationTrackerAndAcceptanceTests(TestCase):
                 {
                     "nominee": self.user.pk,
                     "nomination_statement": statement,
+                    "self_attestation": "yes",
                     "submit-nomination": "Submit",
                 },
             )
@@ -1500,6 +1523,7 @@ class NominationTrackerAndAcceptanceTests(TestCase):
             {
                 "nominee": self.user.pk,
                 "nomination_statement": "My statement",
+                "self_attestation": "yes",
                 "submit-nomination": "Submit",
             },
         )

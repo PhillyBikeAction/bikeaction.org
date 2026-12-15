@@ -266,6 +266,11 @@ class Nominee(models.Model):
 
         transaction.on_commit(lambda: send_nomination_notification.delay(str(nomination.id)))
 
+# self-attestation (issue #399)
+class SelfAttestation(models.TextChoices):
+    INITIAL = "", "---"
+    YES = "yes", "Yes"
+    NO = "no", "No"
 
 class Nomination(models.Model):
     """
@@ -285,6 +290,12 @@ class Nomination(models.Model):
     # Nomination statement
     nomination_statement = models.TextField(
         help_text="Why are you nominating this person?", blank=True, default=""
+    )
+
+    self_attestation = models.CharField(
+        max_length=3,
+        choices=SelfAttestation.choices,
+        default=SelfAttestation.INITIAL,
     )
 
     # Draft support

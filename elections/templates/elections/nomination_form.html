@@ -76,7 +76,15 @@
         {{ form.nomination_statement.errors }}
         {{ form.nomination_statement }}
         <span class="helptext">
-          <span id="self-nomination-notice" style="display: none;"><b>If self-nominating, please include Officer positions you would be willing to fulfill such as Chair (administering Board meetings), Secretary, or Treasurer.</b><br><br></span>{{ form.nomination_statement.help_text|safe }}
+          <span id="self-nomination-notice" style="display: none;">
+            <b>If self-nominating, please include Officer positions you would be willing to fulfill such as Chair (administering Board meetings), Secretary, or Treasurer.</b>
+            <br><br>
+            {{ form.nomination_statement.help_text|safe }}
+            <br /><br />
+            {{ form.self_attestation.label_tag }}
+            {{ form.self_attestation.errors }}
+            {{ form.self_attestation }}
+          </span>
         </span>
       </p>
     </div>

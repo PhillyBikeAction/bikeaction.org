@@ -121,6 +121,7 @@ def nomination_form(request, election_slug, pk=None):
             if nomination:
                 nomination.nominee = nominee_record
                 nomination.nomination_statement = request.POST.get("nomination_statement", "")
+                nomination.self_attestation = request.POST.get("self_attestation", "")
                 nomination.save()
             else:
                 nomination = Nomination(
@@ -128,6 +129,7 @@ def nomination_form(request, election_slug, pk=None):
                     nominator=request.user,
                     draft=True,
                     nomination_statement=request.POST.get("nomination_statement", ""),
+                    self_attestation = request.POST.get("self_attestation", "")
                 )
                 nomination.save()
             messages.success(request, "Nomination draft saved.")
@@ -150,6 +152,7 @@ def nomination_form(request, election_slug, pk=None):
                     if nomination:
                         nomination.nominee = nominee_record
                         nomination.nomination_statement = form.cleaned_data["nomination_statement"]
+                        nomination.self_attestation = form.cleaned_data["self_attestation"]
                         nomination.draft = True
                         nomination.save()
                     else:
@@ -158,6 +161,7 @@ def nomination_form(request, election_slug, pk=None):
                             nominator=request.user,
                             draft=True,
                             nomination_statement=form.cleaned_data["nomination_statement"],
+                            self_attestation=form.cleaned_data["self_attestation"]
                         )
                         nomination.save()
 
@@ -179,6 +183,7 @@ def nomination_form(request, election_slug, pk=None):
                     # Update existing nomination (could be draft or submitted self-nomination)
                     nomination.nominee = nominee_record
                     nomination.nomination_statement = form.cleaned_data["nomination_statement"]
+                    nomination.self_attestation = form.cleaned_data["self_attestation"]
                     nomination.draft = False
                     nomination.save()
                 else:
@@ -188,6 +193,7 @@ def nomination_form(request, election_slug, pk=None):
                         nominator=request.user,
                         draft=False,
                         nomination_statement=form.cleaned_data["nomination_statement"],
+                        self_attestation=form.cleaned_data["self_attestation"],
                     )
                     nomination.save()
 
