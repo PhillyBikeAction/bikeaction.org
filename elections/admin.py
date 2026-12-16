@@ -305,7 +305,7 @@ class NominationAdmin(admin.ModelAdmin):
                 )
             },
         ),
-        ("Nomination Content", {"fields": ("nomination_statement",)}),
+        ("Nomination Content", {"fields": ("nomination_statement", "self_attestation")}),
     )
 
 
