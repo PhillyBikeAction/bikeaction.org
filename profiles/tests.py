@@ -3,10 +3,13 @@ import datetime
 from allauth.socialaccount.models import SocialAccount
 from django.contrib import admin
 from django.contrib.auth.models import User
+from django.contrib.gis.geos import MultiPolygon, Point, Polygon
 from django.test import RequestFactory, TestCase
 from django.utils import timezone
 from djstripe.models import Customer, Price, Product, Subscription
+from email_log.models import Email
 
+from facets.models import District, RegisteredCommunityOrganization
 from membership.models import Membership
 from pbaabp.admin import organizer_admin
 from profiles.forms import ProfileUpdateForm
@@ -34,6 +37,103 @@ class ProfileAffiliationTests(TestCase):
         organizer_profiles = organizer_admin.get_model_admin(Profile)
         self.assertNotIn("affiliations", organizer_profiles.get_form(request, profile).base_fields)
         self.assertFalse(organizer_profiles.lookup_allowed("affiliations__id", affiliation.pk))
+
+
+class ProfileAdminTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.staff = User.objects.create_superuser(username="admin")
+        cls.alice = User.objects.create_user(username="alice", email="alice@example.org")
+        cls.bob = User.objects.create_user(username="bob", email="bob@example.org")
+        cls.inside = Profile.objects.create(
+            user=cls.alice, location=Point(1, 1), newsletter_opt_in=True
+        )
+        cls.outside = Profile.objects.create(user=cls.bob, location=Point(3, 3))
+        SocialAccount.objects.bulk_create(
+            [
+                SocialAccount(user=cls.alice, provider="discord", uid="1"),
+                SocialAccount(user=cls.alice, provider="other", uid="2"),
+            ]
+        )
+        DiscordActivity.objects.create(profile=cls.inside, date=timezone.now().date(), count=1)
+        cls.district = District.objects.create(
+            name="District 1", mpoly=MultiPolygon(Polygon.from_bbox((0, 0, 2, 2))), properties={}
+        )
+        cls.district.organizers.add(cls.inside)
+        RegisteredCommunityOrganization.objects.create(
+            name="Both",
+            mpoly=MultiPolygon(Polygon.from_bbox((0, 0, 4, 4))),
+            properties={},
+            targetable=True,
+        )
+        cls.club = Affiliation.objects.create(name="Club", targetable=True)
+        cls.inside.affiliations.add(cls.club)
+
+    def changelist(self, *, organizer=False, **params):
+        request = RequestFactory().get("/", {"_facets": "", **params})
+        request.user = self.alice if organizer else self.staff
+        site = organizer_admin if organizer else admin.site
+        return site.get_model_admin(Profile).get_changelist_instance(request)
+
+    def choices(self, cl):
+        return {
+            spec.parameter_name: [choice["display"] for choice in spec.choices(cl)][1:]
+            for spec in cl.filter_specs
+        }
+
+    def test_sidebar_counts_share_one_boolean_query_and_one_per_grouped_filter(self):
+        cl = self.changelist()
+        with self.assertNumQueries(4):
+            choices = self.choices(cl)
+        for name in (
+            "apps_connected",
+            "member",
+            "member_discord",
+            "is_organizer",
+            "newsletter subscriber",
+        ):
+            self.assertEqual(choices[name], ["Yes (1)", "No (1)"])
+        self.assertEqual(choices["council_district_verified"], ["District 1 (1)"])
+        self.assertEqual(choices["rcos_verified"], ["Both (2)"])
+        self.assertEqual(choices["affiliation"], ["Club (1)"])
+
+    def test_counts_exclude_only_their_own_filter_and_respect_search(self):
+        cl = self.changelist(apps_connected="False")
+        self.assertEqual(list(cl.queryset), [self.outside])
+        choices = self.choices(cl)
+        self.assertEqual(choices["apps_connected"], ["Yes (1)", "No (1)"])
+        self.assertEqual(choices["member"], ["Yes (0)", "No (1)"])
+        self.assertEqual(choices["council_district_verified"], ["District 1 (0)"])
+        self.assertEqual(choices["affiliation"], ["Club (0)"])
+        cl = self.changelist(q="alice", apps_connected="True", affiliation=self.club.pk)
+        self.assertEqual(cl.result_count, 1)
+        choices = self.choices(cl)
+        self.assertEqual(choices["apps_connected"], ["Yes (1)", "No (0)"])
+        self.assertEqual(choices["rcos_verified"], ["Both (1)"])
+
+    def test_organizer_counts_stay_within_district(self):
+        cl = self.changelist(organizer=True, geolocated="True")
+        choices = self.choices(cl)
+        self.assertEqual(choices["geolocated"], ["Yes (1)", "No (0)"])
+        self.assertEqual(choices["rcos_verified"], ["Both (1)"])
+        self.assertNotIn("affiliation", choices)
+
+    def test_recent_email_counts_match_addresses_and_support_sorting(self):
+        Email.objects.create(recipients="ALICE@example.org")
+        Email.objects.create(
+            recipients="Alice <alice@example.org>; alice@example.org; bob@example.org"
+        )
+        Email.objects.create(recipients="notbob@example.org")
+        old = Email.objects.create(recipients="bob@example.org")
+        Email.objects.filter(pk=old.pk).update(
+            date_sent=timezone.now() - datetime.timedelta(days=31)
+        )
+        column = self.changelist().list_display.index("emails_last_30_days")
+        cl = self.changelist(o=f"-{column}")
+        self.assertEqual(
+            [(p.pk, p.email_count_30d) for p in cl.result_list],
+            [(self.inside.pk, 2), (self.outside.pk, 1)],
+        )
 
 
 class ProfileEligibilityTestCase(TestCase):

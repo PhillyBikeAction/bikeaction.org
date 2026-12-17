@@ -2,19 +2,33 @@ import csv
 import datetime
 import json
 from collections import defaultdict
-from django.shortcuts import render
 from io import BytesIO
 
 from admin_extra_buttons.api import ExtraButtonsMixin, button
 from allauth.socialaccount.models import SocialAccount
 from django.contrib import admin
 from django.contrib import messages
+from django.contrib.admin.views.main import ChangeList
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.contrib.auth.models import User
-from django.db.models import Count, Exists, IntegerField, OuterRef, Prefetch, Q, Subquery, Value
-from django.db.models.functions import Coalesce
+from django.db.models import (
+    Count,
+    Exists,
+    Func,
+    IntegerField,
+    JSONField,
+    OuterRef,
+    Prefetch,
+    Q,
+    Subquery,
+    TextField,
+)
+from django.db.models.expressions import RawSQL
+from django.db.models.functions import Cast, Coalesce, Lower
 from django.http import HttpResponse
+from django.shortcuts import render
 from django.utils import timezone
+from django.utils.functional import cached_property
 from django.utils.safestring import mark_safe
 from djstripe.models import Subscription
 from email_log.models import Email
@@ -62,36 +76,85 @@ def member_expression():
     )
 
 
-class BooleanFacetCountMixin:
-    def get_facet_queryset(self, changelist):
-        filtered_qs = changelist.get_queryset(
-            self.request, exclude_parameters=self.expected_parameters()
-        )
-        predicate = self.get_filter_expression()
-        return {
-            "0__c": filtered_qs.filter(predicate).count(),
-            "1__c": filtered_qs.filter(~predicate).count(),
+def recent_email_count():
+    # PostgreSQL evaluates this uncorrelated subquery once, including when
+    # sorting by count. email_log joins message.to with "; " and may include
+    # display names. Count each message once per case-insensitive address.
+    counts = RawSQL(
+        """
+        SELECT jsonb_object_agg(address, n)
+        FROM (
+            SELECT lower(trim(coalesce(substring(recipient from '<([^>]+)>'), recipient))) AS address,
+                   count(DISTINCT id) AS n
+            FROM email_log_email
+            CROSS JOIN LATERAL unnest(string_to_array(recipients, ';')) AS recipient
+            WHERE date_sent >= %s AND trim(recipient) <> ''
+            GROUP BY address
+        ) AS recent
+        """,
+        [timezone.now() - datetime.timedelta(days=30)],
+        output_field=JSONField(),
+    )
+    count = Func(
+        counts, Lower("user__email"), function="jsonb_extract_path_text", output_field=TextField()
+    )
+    return Coalesce(Cast(count, IntegerField()), 0)
+
+
+class ProfileChangeList(ChangeList):
+    def facet_profiles(self, spec):
+        # Only an active filter needs a different queryset for its own counts.
+        qs = self.queryset
+        if spec.value() is not None:
+            qs = self.get_queryset(spec.request, exclude_parameters=spec.expected_parameters())
+        return qs.order_by().values("pk")
+
+    @cached_property
+    def boolean_counts(self):
+        # All unselected yes/no filters share the same population. Count them
+        # together, keeping the search and the organizer's scope in the subquery.
+        predicates = {
+            type(spec).__name__: Count("pk", filter=spec.get_filter_expression())
+            for spec in self.filter_specs
+            if isinstance(spec, ProfileBooleanFilter) and spec.value() is None
         }
+        return Profile.objects.filter(pk__in=self.queryset.order_by().values("pk")).aggregate(
+            **predicates
+        )
+
+
+class ProfileBooleanFilter(admin.SimpleListFilter):
+    def lookups(self, request, model_admin):
+        return ((True, "Yes"), (False, "No"))
 
     def get_filter_expression(self):
         raise NotImplementedError
 
+    def queryset(self, request, queryset):
+        if self.value() == "True":
+            return queryset.filter(self.get_filter_expression())
+        if self.value() == "False":
+            return queryset.filter(~self.get_filter_expression())
+        return queryset
 
-class DistrictOrganizerFilter(admin.SimpleListFilter):
+    def get_facet_queryset(self, changelist):
+        if self.value() is None:
+            yes = changelist.boolean_counts[type(self).__name__]
+            total = changelist.result_count
+        else:
+            counts = Profile.objects.filter(pk__in=changelist.facet_profiles(self)).aggregate(
+                yes=Count("pk", filter=self.get_filter_expression()), total=Count("pk")
+            )
+            yes, total = counts["yes"], counts["total"]
+        return {"0__c": yes, "1__c": total - yes}
+
+
+class DistrictOrganizerFilter(ProfileBooleanFilter):
     title = "district organizer"
     parameter_name = "is_organizer"
 
-    def lookups(self, request, model_admin):
-        return ((True, "Yes"), (False, "No"))
-
-    def queryset(self, request, queryset):
-        if self.value() == "True":
-            return queryset.exclude(
-                organized_districts=None,
-            )
-        elif self.value() == "False":
-            return queryset.filter(organized_districts=None)
-        return queryset
+    def get_filter_expression(self):
+        return Exists(District.organizers.through.objects.filter(profile_id=OuterRef("pk")))
 
 
 class DistrictOrganizerUserFilter(admin.SimpleListFilter):
@@ -111,230 +174,91 @@ class DistrictOrganizerUserFilter(admin.SimpleListFilter):
         return queryset
 
 
-class ProfileCompleteFilter(admin.SimpleListFilter):
+class ProfileCompleteFilter(ProfileBooleanFilter):
     title = "profile complete"
     parameter_name = "profile_complete"
 
-    def lookups(self, request, model_admin):
-        return ((True, "Yes"), (False, "No"))
-
-    def queryset(self, request, queryset):
-        if self.value() in (
-            "True",
-            True,
-        ):
-            return queryset.filter(
-                street_address__isnull=False,
-                zip_code__isnull=False,
-            )
-        elif self.value() in (
-            "False",
-            False,
-        ):
-            return queryset.filter(Q(street_address__isnull=True) | Q(zip_code__isnull=True))
-        return queryset
+    def get_filter_expression(self):
+        return Q(street_address__isnull=False, zip_code__isnull=False)
 
 
-class NewsletterSubscriberFilter(admin.SimpleListFilter):
+class NewsletterSubscriberFilter(ProfileBooleanFilter):
     title = "subscribed to newsletter"
     parameter_name = "newsletter subscriber"
 
-    def lookups(self, request, model_admin):
-        return ((True, "Yes"), (False, "No"))
-
-    def queryset(self, request, queryset):
-        if self.value() in (
-            "True",
-            True,
-        ):
-            return queryset.filter(
-                newsletter_opt_in=True,
-            )
-        elif self.value() in (
-            "False",
-            False,
-        ):
-            return queryset.filter(
-                newsletter_opt_in=False,
-            )
-        return queryset
+    def get_filter_expression(self):
+        return Q(newsletter_opt_in=True)
 
 
-class VolunteerSubscriberFilter(admin.SimpleListFilter):
+class VolunteerSubscriberFilter(ProfileBooleanFilter):
     title = "subscribed to volunteer opportunities"
     parameter_name = "volunteer subscriber"
 
-    def lookups(self, request, model_admin):
-        return ((True, "Yes"), (False, "No"))
-
-    def queryset(self, request, queryset):
-        if self.value() in (
-            "True",
-            True,
-        ):
-            return queryset.filter(
-                volunteer_opt_in=True,
-            )
-        elif self.value() in (
-            "False",
-            False,
-        ):
-            return queryset.filter(
-                volunteer_opt_in=False,
-            )
-        return queryset
+    def get_filter_expression(self):
+        return Q(volunteer_opt_in=True)
 
 
-class GeolocatedFilter(admin.SimpleListFilter):
+class GeolocatedFilter(ProfileBooleanFilter):
     title = "geolocated"
     parameter_name = "geolocated"
 
-    def lookups(self, request, model_admin):
-        return ((True, "Yes"), (False, "No"))
-
-    def queryset(self, request, queryset):
-        if self.value() in (
-            "True",
-            True,
-        ):
-            return queryset.filter(
-                location__isnull=False,
-            )
-        elif self.value() in (
-            "False",
-            False,
-        ):
-            return queryset.filter(Q(location__isnull=True))
-        return queryset
+    def get_filter_expression(self):
+        return Q(location__isnull=False)
 
 
-class AppsConnectedFilter(admin.SimpleListFilter):
+class AppsConnectedFilter(ProfileBooleanFilter):
     title = "apps connected"
     parameter_name = "apps_connected"
 
-    def lookups(self, request, model_admin):
-        return ((True, "Yes"), (False, "No"))
-
-    def queryset(self, request, queryset):
-        if self.value() in (
-            "True",
-            True,
-        ):
-            return queryset.annotate(total=Count("user__socialaccount")).filter(total__gt=0)
-        elif self.value() in (
-            "False",
-            False,
-        ):
-            return queryset.annotate(total=Count("user__socialaccount")).filter(total=0)
-        return queryset
+    def get_filter_expression(self):
+        return Exists(SocialAccount.objects.filter(user_id=OuterRef("user_id")))
 
 
-class MemberFilter(BooleanFacetCountMixin, admin.SimpleListFilter):
+class MemberFilter(ProfileBooleanFilter):
     title = "PBA Member"
     parameter_name = "member"
-
-    def lookups(self, request, model_admin):
-        return ((True, "Yes"), (False, "No"))
 
     def get_filter_expression(self):
         return member_expression()
 
-    def queryset(self, request, queryset):
-        if self.value() in (
-            "True",
-            True,
-        ):
-            return queryset.filter(self.get_filter_expression())
-        elif self.value() in (
-            "False",
-            False,
-        ):
-            return queryset.filter(~self.get_filter_expression())
-        return queryset
 
-
-class MemberByDonationFilter(BooleanFacetCountMixin, admin.SimpleListFilter):
+class MemberByDonationFilter(ProfileBooleanFilter):
     title = "PBA Member (donation)"
     parameter_name = "member_donation"
-
-    def lookups(self, request, model_admin):
-        return ((True, "Yes"), (False, "No"))
 
     def get_filter_expression(self):
         return active_subscription_exists()
 
-    def queryset(self, request, queryset):
-        if self.value() in (
-            "True",
-            True,
-        ):
-            return queryset.filter(self.get_filter_expression())
-        elif self.value() in (
-            "False",
-            False,
-        ):
-            return queryset.filter(~self.get_filter_expression())
-        return queryset
 
-
-class MemberByDiscordActivityFilter(BooleanFacetCountMixin, admin.SimpleListFilter):
+class MemberByDiscordActivityFilter(ProfileBooleanFilter):
     title = "PBA Member (discord)"
     parameter_name = "member_discord"
-
-    def lookups(self, request, model_admin):
-        return ((True, "Yes"), (False, "No"))
 
     def get_filter_expression(self):
         return discord_account_exists() & recent_discord_activity_exists()
 
-    def queryset(self, request, queryset):
-        if self.value() in (
-            "True",
-            True,
-        ):
-            return queryset.filter(self.get_filter_expression())
-        elif self.value() in (
-            "False",
-            False,
-        ):
-            return queryset.filter(~self.get_filter_expression())
-        return queryset
 
-
-class MemberBySpecialRecognitionFilter(BooleanFacetCountMixin, admin.SimpleListFilter):
+class MemberBySpecialRecognitionFilter(ProfileBooleanFilter):
     title = "PBA Member (special recognition)"
     parameter_name = "member_special"
 
-    def lookups(self, request, model_admin):
-        return ((True, "Yes"), (False, "No"))
-
     def get_filter_expression(self):
         return active_membership_exists()
-
-    def queryset(self, request, queryset):
-        if self.value() in (
-            "True",
-            True,
-        ):
-            return queryset.filter(self.get_filter_expression())
-        elif self.value() in (
-            "False",
-            False,
-        ):
-            return queryset.filter(~self.get_filter_expression())
-        return queryset
 
 
 class GeoFacetFilter(admin.SimpleListFilter):
     model = None
     request_cache_name = None
 
+    def get_filter_queryset(self, request):
+        return self.model.objects.filter(targetable=True)
+
     def get_filter_objects(self, request):
         if not hasattr(request, self.request_cache_name):
             setattr(
                 request,
                 self.request_cache_name,
-                list(self.model.objects.filter(targetable=True)),
+                list(self.get_filter_queryset(request).only("id", "name")),
             )
         return getattr(request, self.request_cache_name)
 
@@ -352,11 +276,34 @@ class GeoFacetFilter(admin.SimpleListFilter):
             return queryset.filter(location__within=selected.mpoly)
         return queryset
 
-    def get_facet_counts(self, pk_attname, filtered_qs):
-        return {
-            f"{i}__c": Count(pk_attname, filter=Q(location__within=obj.mpoly))
-            for i, obj in enumerate(self.get_filter_objects(self.request))
-        }
+    def get_facet_queryset(self, changelist):
+        # Let PostGIS use the profile location index for the spatial join.
+        counts = dict(
+            self.model.objects.filter(
+                pk__in=[pk for pk, _ in self.lookup_choices],
+                contained_profiles__in=changelist.facet_profiles(self),
+            )
+            .values_list("pk")
+            .annotate(n=Count("contained_profiles"))
+        )
+        return {f"{i}__c": counts.get(pk, 0) for i, (pk, _) in enumerate(self.lookup_choices)}
+
+
+class ProfileAffiliationFilter(AffiliationFilter):
+    def lookups(self, request, model_admin):
+        if not hasattr(request, "_profile_admin_affiliations"):
+            request._profile_admin_affiliations = super().lookups(request, model_admin)
+        return request._profile_admin_affiliations
+
+    def get_facet_queryset(self, changelist):
+        counts = dict(
+            Profile.affiliations.through.objects.filter(
+                profile_id__in=changelist.facet_profiles(self)
+            )
+            .values_list("affiliation_id")
+            .annotate(n=Count("profile_id"))
+        )
+        return {f"{i}__c": counts.get(int(pk), 0) for i, (pk, _) in enumerate(self.lookup_choices)}
 
 
 class DistrictFilter(GeoFacetFilter):
@@ -367,11 +314,10 @@ class DistrictFilter(GeoFacetFilter):
 
 
 class OrganizerDistrictFilter(DistrictFilter):
-    def lookups(self, request, model_amin):
-        return [(f.id, f.name) for f in self.get_filter_objects(request)]
+    request_cache_name = "_profile_admin_organizer_districts"
 
-    def get_filter_objects(self, request):
-        return [f for f in request.user.profile.organized_districts.all() if f.targetable]
+    def get_filter_queryset(self, request):
+        return super().get_filter_queryset(request).filter(organizers=request.user.profile)
 
 
 class RCOFilter(GeoFacetFilter):
@@ -396,20 +342,15 @@ class EmailHistory:
 
 
 class OrganizerRCOFilter(RCOFilter):
-    def lookups(self, request, model_amin):
-        return [(f.id, f.name) for f in self.get_filter_objects(request)]
+    request_cache_name = "_profile_admin_organizer_rcos"
 
-    def get_filter_objects(self, request):
-        if hasattr(request, "_profile_admin_organizer_rcos"):
-            return request._profile_admin_organizer_rcos
-
-        rcos_by_id = {}
-        for district in request.user.profile.organized_districts.all():
-            for rco in district.intersecting_rcos.all():
-                if rco.targetable:
-                    rcos_by_id[rco.id] = rco
-        request._profile_admin_organizer_rcos = list(rcos_by_id.values())
-        return request._profile_admin_organizer_rcos
+    def get_filter_queryset(self, request):
+        return (
+            super()
+            .get_filter_queryset(request)
+            .filter(intersecting_districts__organizers=request.user.profile)
+            .distinct()
+        )
 
 
 class OrganizesDistrictInline(admin.TabularInline):
@@ -460,7 +401,7 @@ class ProfileAdmin(ExtraButtonsMixin, ReadOnlyLeafletGeoAdminMixin, admin.ModelA
         GeolocatedFilter,
         DistrictFilter,
         RCOFilter,
-        AffiliationFilter,
+        ProfileAffiliationFilter,
     ]
     search_fields = [
         "user__first_name",
@@ -473,6 +414,9 @@ class ProfileAdmin(ExtraButtonsMixin, ReadOnlyLeafletGeoAdminMixin, admin.ModelA
     autocomplete_fields = ("user",)
     filter_horizontal = ("affiliations",)
     actions = [heatmap, "resync_apps_connected"]
+
+    def get_changelist(self, request, **kwargs):
+        return ProfileChangeList
 
     def _enqueue_connected_role_sync(self, profile):
         discord = profile.discord
@@ -538,22 +482,7 @@ class ProfileAdmin(ExtraButtonsMixin, ReadOnlyLeafletGeoAdminMixin, admin.ModelA
             ),
         )
 
-        # Use a subquery to count emails efficiently
-        thirty_days_ago = timezone.now() - datetime.timedelta(days=30)
-
-        # Create subquery that counts emails for each user
-        email_count_subquery = Subquery(
-            Email.objects.filter(
-                recipients__icontains=OuterRef("user__email"), date_sent__gte=thirty_days_ago
-            )
-            .values("recipients")
-            .annotate(count=Count("*"))
-            .values("count")[:1],
-            output_field=IntegerField(),
-        )
-
-        # Annotate with email count, defaulting to 0
-        queryset = queryset.annotate(email_count_30d=Coalesce(email_count_subquery, Value(0)))
+        queryset = queryset.annotate(email_count_30d=recent_email_count())
         queryset = queryset.annotate(
             council_district_name=Subquery(
                 District.objects.filter(mpoly__contains=OuterRef("location")).values("name")[:1]
