@@ -14,6 +14,7 @@ from django.contrib.gis.geos import Point
 from django.core.files.base import ContentFile
 from django.core.paginator import Paginator
 from django.db import transaction
+from django.db.models import FloatField, Func
 from django.http import JsonResponse
 from django.shortcuts import render
 from django.utils import timezone
@@ -224,7 +225,7 @@ def map_data(request):
     date = request.GET.get("date", None)
 
     pins = []
-    queryset = ViolationReport.objects.filter(submitted__isnull=False).select_related("submission")
+    queryset = ViolationReport.objects.filter(submitted__isnull=False)
     if violation_filter:
         queryset = queryset.filter(violation_observed__startswith=violation_filter).filter(
             submission__captured_at__lt=timezone.now() - datetime.timedelta(minutes=15)
@@ -250,17 +251,24 @@ def map_data(request):
                 .date()
             )
 
-    # Count unique users who submitted violations
+    # Extract coordinates in PostGIS to avoid building two models and a GEOS point per pin.
+    rows = queryset.values_list(
+        "pk",
+        "submission__created_by_id",
+        Func("submission__location", function="ST_Y", output_field=FloatField()),
+        Func("submission__location", function="ST_X", output_field=FloatField()),
+    )
     unique_users = set()
-    for report in queryset.only("submission__location", "submission__created_by").all():
-        if report.submission.created_by_id:
-            unique_users.add(report.submission.created_by_id)
-        lat, lng = randomize_lat_long(
-            report.id, *(report.submission.location.y, report.submission.location.x)
-        )
-        pins.append([lat, lng, 1])
+    for report_id, user_id, lat, lng in rows.iterator():
+        if user_id is not None:
+            unique_users.add(user_id)
+        lat, lng = randomize_lat_long(report_id, lat, lng)
+        pins.append([round(lat, 5), round(lng, 5), 1])
 
-    return JsonResponse({"pins": pins, "unique_users_count": len(unique_users)}, safe=False)
+    return JsonResponse(
+        {"pins": pins, "unique_users_count": len(unique_users)},
+        json_dumps_params={"separators": (",", ":")},
+    )
 
 
 def map(request):

@@ -2,6 +2,11 @@
 {% leaflet_js %} {% leaflet_css %}
 <script src="{% static 'js/leaflet-heat.js' %}"></script>
 <script src="{% static 'js/philly.js' %}"></script>
+<style>
+  #lazer_reports .leaflet-heatmap-layer {
+    opacity: 0.82;
+  }
+</style>
 {% endblock %} {% block content %}
 <h1><a href="/tools/laser-vision/">Laser Vision</a> Violation Reports</h1>
 <script>
@@ -106,37 +111,49 @@
     updateData();
   }
 
-  function fetchData() {
-    return fetch(
-      "/tools/laser/map_data/" +
-        (searchParams.toString() ? "?" : "") +
-        searchParams.toString(),
-    )
-      .then((response) => {
-        if (!response.ok) {
-          throw new Error(`Response status: ${response.status}`);
-        }
-        const data = response.json();
-        return data;
-      })
-      .catch((error) => {
-        console.error("Error fetching data:", error);
-      });
+  const heatmapLayer = L.heatLayer([], {
+    gradient: { 0.3: "blue", 0.5: "cyan", 0.65: "lime", 0.8: "yellow", 1: "red" },
+  });
+  let pendingRequest;
 
-    updateQueryString();
+  function heatmapOptions(reportCount) {
+    // Space the transition logarithmically so doubling the count has the same
+    // effect across date ranges and violation filters.
+    const sparse = 50;
+    const dense = 10000;
+    const count = Math.max(sparse, Math.min(reportCount, dense));
+    const scale = Math.log(count / sparse) / Math.log(dense / sparse);
+    return {
+      maxZoom: 12 + 5 * scale,
+      max: 1.5 + 2.5 * scale,
+      blur: Math.round(5 + scale),
+      radius: Math.round(10 - 2 * scale),
+      minOpacity: 0.65 - 0.45 * scale,
+    };
   }
 
-  var heatmapLayer = L.heatLayer([]);
-
-  function updateData() {
-    fetchData().then((data) => {
-      heatmapLayer.setOptions({ radius: 10, blur: 5, minOpacity: 0.4 });
+  async function updateData() {
+    pendingRequest?.abort();
+    pendingRequest = new AbortController();
+    try {
+      const url = new URL("/tools/laser/map_data/", window.location);
+      url.search = searchParams;
+      const response = await fetch(url, { signal: pendingRequest.signal });
+      if (!response.ok) {
+        throw new Error(`Response status: ${response.status}`);
+      }
+      const data = await response.json();
+      heatmapLayer.setOptions(heatmapOptions(data.pins.length));
       heatmapLayer.setLatLngs(data.pins);
-      heatmapLayer.redraw();
       updateHeader(data.pins.length, data.unique_users_count);
-    });
+    } catch (error) {
+      if (error.name !== "AbortError") {
+        console.error("Error fetching data:", error);
+      }
+    }
   }
   function map_init(map, options) {
+    updateData();
     map.setView([39.9528, -75.1635], 12);
     map.setMinZoom(12);
     const bounds = L.latLngBounds([
@@ -148,7 +165,6 @@
     map.on("drag", function () {
       map.panInsideBounds(bounds, { animate: false });
     });
-    updateData();
     heatmapLayer.addTo(map);
   }
 </script>
@@ -197,4 +213,4 @@
     block of the precise location.
   </p>
 </div>
-{% leaflet_map "lazer_reports" callback="window.map_init" %} {% endblock %}
+{% leaflet_map "lazer_reports" callback="window.map_init" loadevent="" fitextent=False %} {% endblock %}
