@@ -386,7 +386,7 @@ class Ballot(models.Model):
     election = models.ForeignKey(Election, on_delete=models.CASCADE, related_name="ballots")
     voter = models.ForeignKey(User, on_delete=models.CASCADE, related_name="ballots")
 
-    submitted_at = models.DateTimeField(auto_now_add=True)
+    submitted_at = models.DateTimeField(null=True, blank=True, editable=False)
     updated_at = models.DateTimeField(auto_now=True)
 
     # Track whether ballot had any votes (for turnout calculation after anonymization)

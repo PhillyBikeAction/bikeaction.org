@@ -144,7 +144,7 @@ class ProfileDetailView(LoginRequiredMixin, DetailView):
                 context["voting_open_election"] = election
                 # Check if user has already voted
                 context["user_ballot"] = Ballot.objects.filter(
-                    election=election, voter=self.request.user
+                    election=election, voter=self.request.user, submitted_at__isnull=False
                 ).first()
                 break
 

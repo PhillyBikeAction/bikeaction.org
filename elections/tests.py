@@ -1040,6 +1040,34 @@ class VotingTests(TestCase):
         self.assertContains(response, "2 district reserved seats (North, South)")
 
     @patch("elections.models.Election.get_eligible_voters")
+    def test_ballot_issued_before_first_submission(self, mock_eligible):
+        from elections.models import Ballot
+        from profiles.models import Profile
+
+        mock_eligible.return_value = Profile.objects.filter(user=self.voter)
+        self.client.force_login(self.voter)
+        url = reverse("election_vote", kwargs={"election_slug": self.election.slug})
+
+        self.client.get(url)
+        ballot = Ballot.objects.get(election=self.election, voter=self.voter)
+        self.assertIsNone(ballot.submitted_at)
+        self.assertNotContains(self.client.get(url), "You previously submitted")
+        self.assertContains(self.client.get(reverse("profile")), "Cast Your Ballot")
+
+        # Explicitly saving a blank ballot is a submission.
+        self.assertEqual(self.client.post(url, {}).status_code, 302)
+        ballot.refresh_from_db()
+        first_submission = ballot.submitted_at
+        self.assertIsNotNone(first_submission)
+        self.assertContains(self.client.get(url), "You previously submitted")
+        self.assertContains(self.client.get(reverse("profile")), "Update Your Ballot")
+
+        self.client.post(url, {"nominees": [self.nominee_record1.pk]})
+        ballot.refresh_from_db()
+        self.assertEqual(ballot.submitted_at, first_submission)
+        self.assertTrue(ballot.candidate_votes.exists())
+
+    @patch("elections.models.Election.get_eligible_voters")
     def test_ballot_submission(self, mock_eligible):
         """Voters should be able to submit ballots."""
         from elections.models import Ballot, QuestionVote, Vote
@@ -1060,7 +1088,7 @@ class VotingTests(TestCase):
 
         # Check ballot was created
         ballot = Ballot.objects.get(election=self.election, voter=self.voter)
-        self.assertIsNotNone(ballot)
+        self.assertIsNotNone(ballot.submitted_at)
 
         # Check votes were recorded
         votes = Vote.objects.filter(ballot=ballot)

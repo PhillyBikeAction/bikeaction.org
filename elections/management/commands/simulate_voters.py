@@ -10,6 +10,7 @@ import random
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
+from django.utils import timezone
 
 from elections.models import Ballot, Election, Nomination, Nominee, QuestionVote, Vote
 
@@ -126,7 +127,9 @@ class Command(BaseCommand):
                     continue
 
                 # Create ballot
-                ballot = Ballot.objects.create(election=election, voter=user)
+                ballot = Ballot.objects.create(
+                    election=election, voter=user, submitted_at=timezone.now()
+                )
                 ballots_created += 1
 
                 # Determine how many candidates this voter approves of

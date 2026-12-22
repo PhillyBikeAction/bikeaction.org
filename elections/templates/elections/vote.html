@@ -22,7 +22,7 @@
       You can change your votes at any time until voting closes on {{ election.voting_closes|date:"F j, Y" }} at {{ election.voting_closes|date:"g:i A" }}.
     </p>
 
-    {% if not preview_mode and not ballot_created %}
+    {% if ballot.submitted_at %}
     <p>
       <b>You previously submitted a ballot on {{ ballot.submitted_at|date:"F j, Y g:i A" }}.</b>
     </p>
@@ -31,7 +31,7 @@
 </div>
 
 <div class="form-container">
-  <form class="application-form" method="post">
+  <form id="ballot-form" class="application-form" method="post">
     {% csrf_token %}
 
     <h2>Board ({{ total_available_seats }} seat{{ total_available_seats|pluralize }} available)</h2>
@@ -258,8 +258,14 @@
       input.addEventListener('change', saveBallotState);
     });
 
-    // Clear cookie on successful form submission
-    document.querySelector('form').addEventListener('submit', function() {
+    function warnBeforeLeaving(event) {
+      event.preventDefault();
+      event.returnValue = true;
+    }
+
+    window.addEventListener('beforeunload', warnBeforeLeaving);
+    document.getElementById('ballot-form').addEventListener('submit', function() {
+      window.removeEventListener('beforeunload', warnBeforeLeaving);
       deleteCookie(COOKIE_NAME);
     });
   });

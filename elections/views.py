@@ -728,7 +728,6 @@ def vote(request, election_slug):
 
     # Get or create ballot (unless in preview mode)
     ballot = None
-    ballot_created = True
     existing_nominee_ids = set()
     existing_question_votes = {}
 
@@ -742,9 +741,15 @@ def vote(request, election_slug):
             return redirect(request.path + "?preview=true")
     else:
         # Normal voting mode
-        ballot, ballot_created = Ballot.objects.get_or_create(election=election, voter=request.user)
+        ballot, _ = Ballot.objects.get_or_create(election=election, voter=request.user)
 
         if request.method == "POST":
+            # Record the first submission, including an intentionally blank ballot.
+            if ballot.submitted_at is None:
+                Ballot.objects.filter(pk=ballot.pk, submitted_at__isnull=True).update(
+                    submitted_at=timezone.now()
+                )
+
             # Clear existing votes (allow changes)
             ballot.candidate_votes.all().delete()
             ballot.question_votes.all().delete()
@@ -786,7 +791,6 @@ def vote(request, election_slug):
             "ballot": ballot,
             "existing_nominee_ids": existing_nominee_ids,
             "existing_question_votes": existing_question_votes,
-            "ballot_created": ballot_created,
             "preview_mode": preview_mode,
             "total_available_seats": total_available_seats,
             "activated_district_seats": activated_district_seats,
