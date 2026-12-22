@@ -2,7 +2,7 @@ from django import forms
 from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
 
-from elections.models import Nomination, Nominee
+from elections.models import Nomination, Nominee, SelfAttestation
 
 
 class NominationForm(forms.ModelForm):
@@ -14,6 +14,13 @@ class NominationForm(forms.ModelForm):
         label="Who are you nominating?",
         help_text="Select a member to nominate for this election",
         required=True,
+    )
+
+    self_attestation = forms.ChoiceField(
+        choices=SelfAttestation.choices,
+        label="In the context of charitable solicitations or financial assets, have you ever been subject to legal action, had your charitable solicitation registration or license denied, suspended, or revoked, been enjoined from soliciting contributions, or entered into a legally enforceable agreement with any governmental authority?",
+        # Mark this field as non-required so that submitting a nomination for someone else doesn't block the form.
+        required=False,
     )
 
     class Meta:
@@ -48,10 +55,13 @@ class NominationForm(forms.ModelForm):
 
     def clean(self):
         cleaned_data = super().clean()
-        if cleaned_data.get("nominee") == self.nominator and not cleaned_data.get(
-            "nomination_statement"
-        ):
-            self.add_error("nomination_statement", "Please provide your own nomination statement.")
+        if cleaned_data.get("nominee") == self.nominator:
+            if not cleaned_data.get("nomination_statement"):
+                self.add_error(
+                    "nomination_statement", "Please provide your own nomination statement."
+                )
+            if not cleaned_data.get("self_attestation"):
+                self.add_error("self_attestation", "Please answer the self-attestation.")
         return cleaned_data
 
     def clean_nominee(self):
