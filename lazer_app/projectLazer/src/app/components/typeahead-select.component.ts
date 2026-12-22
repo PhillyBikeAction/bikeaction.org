@@ -1,4 +1,4 @@
-import { Component, Input, Output, EventEmitter } from '@angular/core';
+import { Component, Input, Output, EventEmitter, ChangeDetectionStrategy } from '@angular/core';
 import type { OnInit } from '@angular/core';
 
 import Fuse from 'fuse.js';
@@ -6,6 +6,7 @@ import Fuse from 'fuse.js';
 @Component({
   selector: 'app-typeahead',
   templateUrl: 'typeahead-select.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
 export class TypeaheadComponent implements OnInit {

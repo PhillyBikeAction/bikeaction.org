@@ -1,4 +1,4 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, inject, ChangeDetectionStrategy } from '@angular/core';
 
 import { BannerService } from '../../services/banner.service';
 
@@ -7,6 +7,7 @@ import { BannerService } from '../../services/banner.service';
   templateUrl: 'banner.component.html',
   styleUrls: ['banner.component.scss'],
   standalone: true,
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [],
 })
 export class BannerComponent implements OnInit {

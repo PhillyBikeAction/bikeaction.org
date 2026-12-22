@@ -1,4 +1,4 @@
-import { Component, Input, OnInit, ViewChild, inject } from '@angular/core';
+import { Component, Input, OnInit, ViewChild, inject, ChangeDetectionStrategy } from '@angular/core';
 import {
   AlertController,
   LoadingController,
@@ -45,6 +45,7 @@ function mapToUrlParams(map: any) {
   selector: 'app-confirm-violation-details-modal',
   templateUrl: './confirm-violation-details-modal.component.html',
   styleUrls: ['./confirm-violation-details-modal.component.scss'],
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
 export class ConfirmViolationDetailsModalComponent implements OnInit {

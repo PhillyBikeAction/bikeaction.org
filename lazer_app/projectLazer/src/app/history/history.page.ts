@@ -1,4 +1,4 @@
-import { Component, ChangeDetectorRef, inject } from '@angular/core';
+import { Component, ChangeDetectorRef, inject, ChangeDetectionStrategy } from '@angular/core';
 
 import { Directory, Filesystem } from '@capacitor/filesystem';
 import { Storage } from '@ionic/storage-angular';
@@ -12,6 +12,7 @@ import { ViolationService } from '../services/violation.service';
   selector: 'app-history',
   templateUrl: './history.page.html',
   styleUrls: ['./history.page.scss'],
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
 export class HistoryPage {

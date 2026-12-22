@@ -4,7 +4,7 @@
   "author": "Philly Bike Action",
   "homepage": "https://bikeaction.org/laser",
   "engines": {
-    "node": ">=24.0.0"
+    "node": "^24.15.0 || >=26.0.0"
   },
   "scripts": {
     "ionic:build:before": "node scripts/update-version.js",
@@ -17,15 +17,15 @@
   },
   "private": true,
   "dependencies": {
-    "@angular/animations": "^21.2.25",
-    "@angular/common": "^21.2.25",
-    "@angular/compiler": "^21.2.25",
-    "@angular/core": "^21.2.25",
-    "@angular/forms": "^21.2.25",
-    "@angular/platform-browser": "^21.2.25",
-    "@angular/platform-browser-dynamic": "^21.2.25",
-    "@angular/router": "^21.2.25",
-    "@angular/service-worker": "^21.2.25",
+    "@angular/animations": "^22.3.2",
+    "@angular/common": "^22.3.2",
+    "@angular/compiler": "^22.3.2",
+    "@angular/core": "^22.3.2",
+    "@angular/forms": "^22.3.2",
+    "@angular/platform-browser": "^22.3.2",
+    "@angular/platform-browser-dynamic": "^22.3.2",
+    "@angular/router": "^22.3.2",
+    "@angular/service-worker": "^22.3.2",
     "@capacitor/app": "7.0.1",
     "@capacitor/browser": "^7.0.1",
     "@capacitor/camera": "^7.0.1",
@@ -53,20 +53,21 @@
     "zone.js": "~0.15.0"
   },
   "devDependencies": {
-    "@angular-devkit/build-angular": "^21.2.24",
+    "@angular-devkit/build-angular": "^22.3.2",
     "@angular-eslint/builder": "^22.6.0",
-    "@angular-eslint/eslint-plugin": "^21.2.0",
-    "@angular-eslint/eslint-plugin-template": "^21.2.0",
+    "@angular-eslint/eslint-plugin": "^22.6.0",
+    "@angular-eslint/eslint-plugin-template": "^22.6.0",
     "@angular-eslint/schematics": "^22.6.0",
-    "@angular-eslint/template-parser": "^21.2.0",
-    "@angular/cli": "22.2.3",
-    "@angular/compiler-cli": "^21.2.25",
-    "@angular/language-service": "^21.2.25",
-    "@capacitor/cli": "7.6.8",
+    "@angular-eslint/template-parser": "^22.6.0",
+    "@angular/cli": "22.3.2",
+    "@angular/compiler-cli": "^22.3.2",
+    "@angular/language-service": "^22.3.2",
+    "@capacitor/cli": "9.2.0",
     "@ionic/angular-toolkit": "^13.0.0",
     "@types/jasmine": "~5.1.0",
-    "@typescript-eslint/eslint-plugin": "^8.33.1",
-    "@typescript-eslint/parser": "^8.33.1",
+    "@typescript-eslint/eslint-plugin": "^8.75.0",
+    "@typescript-eslint/parser": "^8.75.0",
+    "angular-eslint": "^22.8.0",
     "eslint": "^9.28.0",
     "eslint-plugin-import": "^2.29.1",
     "eslint-plugin-jsdoc": "^48.2.1",
@@ -78,7 +79,7 @@
     "karma-coverage": "~2.2.0",
     "karma-jasmine": "~5.1.0",
     "karma-jasmine-html-reporter": "~2.1.0",
-    "typescript": "~5.9.3"
+    "typescript": "~6.0.0"
   },
   "description": "An Ionic project"
 }
