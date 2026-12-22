@@ -295,9 +295,7 @@ class Nomination(models.Model):
     )
 
     self_attestation = models.CharField(
-        max_length=3,
-        choices=SelfAttestation.choices,
-        default=SelfAttestation.INITIAL,
+        max_length=3, choices=SelfAttestation.choices, default=SelfAttestation.INITIAL, blank=True
     )
 
     # Draft support

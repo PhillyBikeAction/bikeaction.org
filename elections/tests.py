@@ -1533,7 +1533,8 @@ class NominationTrackerAndAcceptanceTests(TestCase):
         self.assertFalse(Nominee.objects.filter(user=self.nominator).exists())
 
     @patch("profiles.models.Profile.eligible_as_of", return_value={"eligible": True})
-    def test_existing_self_nomination_form_requires_attestment(self, _eligible, _email):
+    def test_existing_self_nomination_form_requires_attestation(self, _eligible, _email):
+        """Self-nomination form requires attestation field to be filled in."""
         nomination = self.nominate()
         response = self.respond(nomination, action="accept")
         form_url = response.url
