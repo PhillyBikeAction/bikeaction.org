@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { version, buildDate, commitHash } from 'src/environments/version';
+import { version, buildDate, commitHash } from '../../environments/version';
 
 @Injectable({
   providedIn: 'root',

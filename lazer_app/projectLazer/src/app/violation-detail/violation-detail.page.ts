@@ -1,4 +1,4 @@
-import { Component, OnInit, ChangeDetectorRef, inject } from '@angular/core';
+import { Component, OnInit, ChangeDetectorRef, inject, ChangeDetectionStrategy } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { Storage } from '@ionic/storage-angular';
 import { Platform } from '@ionic/angular';
@@ -21,6 +21,7 @@ import { best_match } from '../violation-matcher/violation-matcher';
   selector: 'app-violation-detail',
   templateUrl: './violation-detail.page.html',
   styleUrls: ['./violation-detail.page.scss'],
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
 export class ViolationDetailPage implements OnInit {

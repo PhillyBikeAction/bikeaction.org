@@ -1,4 +1,4 @@
-import { Component, Input, inject } from '@angular/core';
+import { Component, Input, inject, ChangeDetectionStrategy } from '@angular/core';
 import { ModalController } from '@ionic/angular';
 
 import { get_options } from '../violation-matcher/violation-matcher';
@@ -27,6 +27,7 @@ const iconMap = new Map([
   selector: 'app-choose-violation-modal',
   templateUrl: './choose-violation-modal.component.html',
   styleUrls: ['./choose-violation-modal.component.scss'],
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
 export class ChooseViolationModalComponent {
